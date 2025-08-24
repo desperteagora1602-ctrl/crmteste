@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("agent") // admin|manager|agent
+  teamId    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  leads     Lead[]   @relation("LeadOwner")
+  Team      Team?    @relation(fields: [teamId], references: [id])
+}
+
+model Team {
+  id    String @id @default(uuid())
+  name  String
+  users User[]
+}
+
+model Contact {
+  id            String         @id @default(uuid())
+  name          String?
+  phone         String?
+  email         String?
+  data          Json? // extra data
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  conversations Conversation[]
+  leads         Lead[]
+}
+
+model Pipeline {
+  id     String  @id @default(uuid())
+  name   String
+  stages Stage[]
+}
+
+model Stage {
+  id         String   @id @default(uuid())
+  name       String
+  order      Int
+  pipelineId String
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id])
+  leads      Lead[]
+}
+
+model Lead {
+  id         String     @id @default(uuid())
+  title      String
+  contactId  String?
+  contact    Contact?   @relation(fields: [contactId], references: [id])
+  ownerId    String?
+  owner      User?      @relation("LeadOwner", fields: [ownerId], references: [id])
+  stageId    String?
+  stage      Stage?     @relation(fields: [stageId], references: [id])
+  score      Int        @default(0)
+  tags       String[]   @default([])
+  source     String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  tasks      Task[]
+  activities Activity[]
+}
+
+model Conversation {
+  id            String    @id @default(uuid())
+  contactId     String
+  contact       Contact   @relation(fields: [contactId], references: [id])
+  channel       String // 'whatsapp', 'email', etc
+  externalId    String? // id from provider
+  unreadCount   Int       @default(0)
+  lastMessageAt DateTime?
+  messages      Message[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  senderId       String? // user id when agent sends
+  direction      String // 'inbound'|'outbound'
+  type           String // 'text'|'media'
+  content        String?
+  mediaUrl       String?
+  externalId     String? // provider message id
+  status         String? // 'sent','delivered','read'
+  createdAt      DateTime     @default(now())
+  Attachment     Attachment[]
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  url       String
+  filename  String
+  mimeType  String
+  size      Int
+  messageId String?
+  message   Message? @relation(fields: [messageId], references: [id])
+}
+
+model Task {
+  id         String    @id @default(uuid())
+  leadId     String
+  lead       Lead      @relation(fields: [leadId], references: [id])
+  title      String
+  dueAt      DateTime?
+  done       Boolean   @default(false)
+  assigneeId String?
+}
+
+model Activity {
+  id        String   @id @default(uuid())
+  model     String
+  modelId   String
+  userId    String?
+  action    String
+  data      Json?
+  createdAt DateTime @default(now())
+  Lead      Lead?    @relation(fields: [leadId], references: [id])
+  leadId    String?
+}
